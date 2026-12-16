@@ -5,7 +5,7 @@ COLLATE utf8mb4_unicode_ci;
 
 -- Crear un usuario específico para la aplicación
 CREATE USER IF NOT EXISTS 'diario_app'@'localhost'
-IDENTIFIED BY 'CAMBIAR_POR_UNA_CONTRASENA_SEGURA';
+IDENTIFIED BY 'REEMPLAZAR_CONTRASENA';
 
 -- Otorgar permisos sobre la base de datos
 GRANT ALL PRIVILEGES ON diario_personal_v2.*

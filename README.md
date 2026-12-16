@@ -1,6 +1,6 @@
 # Diario Personal
 
-Proyecto desarrollado para las Evaluaciones 1, 2 y 3 de Programación Backend de Ingeniería en Informática, INACAP, utilizando Python, Django y Django REST Framework.
+Proyecto desarrollado para las Evaluaciones 1, 2, 3 y 4 de Programación Backend de Ingeniería en Informática, INACAP, utilizando Python, Django y Django REST Framework.
 
 ## Descripción
 
@@ -12,6 +12,8 @@ En la segunda etapa se incorporó una base de datos MySQL y se desarrolló una A
 
 En la tercera etapa se implementaron operaciones CRUD mediante vistas basadas en clases (CBV), formularios personalizados, plantillas HTML y un menú de navegación que permite gestionar las entidades directamente desde la aplicación web.
 
+En la cuarta etapa se incorporó autenticación nativa de Django, control de sesiones, autorización mediante grupos y permisos, protección de recursos y documentación OpenAPI mediante Swagger y ReDoc.
+
 ## Tecnologías utilizadas
 
 - Python
@@ -20,6 +22,7 @@ En la tercera etapa se implementaron operaciones CRUD mediante vistas basadas en
 - MySQL
 - phpMyAdmin
 - python-decouple
+- drf-yasg
 - HTML5
 - CSS3
 - Bootstrap 5
@@ -46,9 +49,11 @@ Los archivos principales utilizados son:
 - `urls.py`: configuración de rutas.
 - `templates/`: plantillas HTML.
 - `static/`: archivos CSS, JavaScript e imágenes.
-- `database.sql`: creación de la base de datos, usuario y permisos.
+- `scripts_sql/database.sql`: creación de la base de datos, usuario y permisos.
 - `requirements.txt`: dependencias del proyecto.
-- `.env`: variables de entorno para la configuración local.
+- `.env`: variables de entorno para la configuración local (no se publica).
+- `.env.example`: plantilla de configuración sin credenciales reales.
+- `.gitignore`: exclusión de archivos locales y sensibles.
 
 ## Modelo de datos
 
@@ -88,7 +93,7 @@ pip install -r requirements.txt
 
 Iniciar el servicio MySQL mediante WampServer y acceder a phpMyAdmin.
 
-El archivo `database.sql`, ubicado en la raíz del proyecto, contiene las instrucciones necesarias para:
+El archivo `scripts_sql/database.sql`, ubicado en la carpeta `scripts_sql/`, contiene las instrucciones necesarias para:
 
 - Crear la base de datos `diario_personal_v2`.
 - Crear el usuario `diario_app`.
@@ -98,22 +103,33 @@ Antes de ejecutar el script, reemplazar la contraseña de ejemplo por una contra
 
 ### 5. Configurar las variables de entorno
 
-Crear un archivo `.env` en la raíz del proyecto con las siguientes variables:
+Copiar la plantilla `.env.example` en la raíz del proyecto:
 
-```dotenv
-SECRET_KEY=CLAVE_SECRETA_LOCAL
-NAME=diario_personal_v2
-HOST=localhost
-PORT=3306
-USER=diario_app
-PASSWORD=CONTRASENA_MYSQL
+```powershell
+Copy-Item .env.example .env
 ```
 
-Los valores deben reemplazarse por los correspondientes al entorno local.
+Realizar esta copia únicamente en una instalación nueva, sin sobrescribir un archivo `.env` existente.
 
-Durante el desarrollo se utilizó el usuario root de MySQL. Para una nueva instalación se puede utilizar el usuario diario_app definido en el script SQL.
+```dotenv
+SECRET_KEY=REEMPLAZAR_CON_CLAVE_SECRETA
+DEBUG=True
+DB_NAME=diario_personal_v2
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=diario_app
+DB_PASSWORD=REEMPLAZAR_CON_CONTRASENA
+```
 
-El archivo `.env` contiene información sensible y no debe publicarse con credenciales reales.
+Generar una clave secreta propia mediante:
+
+```powershell
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Reemplazar los marcadores por los valores del entorno local. La contraseña debe coincidir con la configurada para el usuario MySQL en el script SQL. Si el usuario MySQL ya existe, utilizar sus credenciales vigentes.
+
+`DEBUG=True` se utiliza para desarrollo local; fuera de ese entorno debe mantenerse desactivado. Las credenciales se leen mediante `python-decouple`. El archivo `.env` real está excluido del repositorio mediante `.gitignore`.
 
 ### 6. Aplicar las migraciones
 
@@ -288,7 +304,54 @@ Cada usuario normal puede consultar y gestionar sus propias entradas personales.
 
 El administrador puede acceder a la gestión general de usuarios, categorías, estados y entradas.
 
-Las funcionalidades de autenticación y seguridad serán ampliadas en la siguiente etapa del proyecto.
+## Autenticación y seguridad — Evaluación 4
+
+Se utiliza el sistema de autenticación nativo de Django con el modelo personalizado `MiUsuario`.
+
+### Inicio y cierre de sesión
+
+- Inicio de sesión: `/login/`.
+- Registro: `/registro/`.
+- Después del inicio de sesión se redirige al listado de entradas.
+- Después del cierre de sesión se redirige a la página de bienvenida.
+- Las sesiones se almacenan en la base de datos y se configuran con una duración de 3600 segundos y expiración al cerrar el navegador.
+
+### Autorización y protección de recursos
+
+- `LoginRequiredMixin`: exige autenticación para acceder a las vistas protegidas.
+- `PermissionRequiredMixin`: comprueba los permisos necesarios para las operaciones protegidas.
+- Los permisos de Django distinguen consulta (`view`), creación (`add`), modificación (`change`) y eliminación (`delete`).
+- Se restringe el acceso a las entradas personales según el usuario autenticado.
+- La API REST aplica controles de acceso mediante las clases de permisos de Django REST Framework.
+
+### Grupos y permisos
+
+Los grupos y permisos se administran desde `/admin/`. En una instalación nueva, el administrador debe configurar los grupos y asignar los permisos correspondientes a cada perfil, ya que las migraciones crean los permisos de los modelos, pero no reproducen por sí solas los grupos configurados durante el desarrollo.
+
+1. Ingresar al panel de administración con un superusuario.
+2. Crear un grupo y asignar los permisos de los modelos según las operaciones autorizadas.
+3. Crear o seleccionar un usuario normal y asignarlo al grupo.
+4. Iniciar sesión con ese usuario y comprobar tanto las operaciones permitidas como las restringidas.
+
+### Protección de credenciales y solicitudes
+
+- Uso de variables de entorno para la clave secreta y las credenciales MySQL.
+- Protección CSRF mediante el middleware de Django.
+- Uso del ORM para las operaciones de persistencia.
+- Escape de contenido en las plantillas HTML de Django.
+
+## Documentación OpenAPI
+
+La documentación de la API REST se genera mediante `drf-yasg`, configurado en `core/urls.py`.
+
+| Documentación | URL local |
+|---|---|
+| Swagger UI | http://127.0.0.1:8000/swagger/ |
+| ReDoc | http://127.0.0.1:8000/redoc/ |
+
+Swagger permite consultar y probar las operaciones disponibles de la API. ReDoc permite consultar la documentación de endpoints, parámetros, esquemas y respuestas.
+
+Ambas interfaces requieren autenticación. El esquema se configura con `public=False`, por lo que la documentación puede variar según los permisos del usuario autenticado.
 
 ## Persistencia de datos
 
@@ -313,6 +376,12 @@ Durante el desarrollo se realizaron pruebas de:
 - Visualización de entradas según el usuario autenticado.
 - Consulta de los endpoints de la API REST.
 - Persistencia de información en MySQL.
+- Acceso a Swagger y ReDoc con un usuario autenticado.
+- Rechazo de una solicitud POST sin token CSRF (HTTP 403).
+- Almacenamiento de una cadena de prueba de inyección SQL como texto, sin ejecución en el caso probado.
+- Visualización de una etiqueta de prueba XSS como texto, sin ejecución del script en el caso probado.
+
+Estas pruebas de seguridad corresponden a casos específicos y no constituyen una auditoría integral.
 
 Las pruebas se realizaron mediante el navegador web, la interfaz de Django REST Framework y la revisión de las solicitudes HTTP en la terminal del servidor.
 
@@ -355,12 +424,23 @@ La rama de desarrollo utilizada es `dev-diario`.
 - Gestión de usuarios.
 - Pruebas de funcionamiento.
 
-El proyecto continúa en desarrollo como parte de las evaluaciones de Programación Backend.
+### Evaluación 4
+
+- Autenticación nativa de Django.
+- Inicio y cierre de sesión y configuración de sesiones.
+- Protección de vistas mediante mixins de autenticación y permisos.
+- Administración de grupos y permisos.
+- Protección de credenciales mediante variables de entorno.
+- Plantilla `.env.example` y organización del script SQL.
+- Documentación OpenAPI mediante Swagger y ReDoc.
+- Pruebas de autenticación y seguridad.
+
+El proyecto integra las cuatro etapas de las evaluaciones de Programación Backend.
 
 ## Información académica
 
-- **Institución:** INACAP.
+- **Nombre:** Carolina Maldonado.
 - **Carrera:** Ingeniería en Informática.
+- **Sección:** IEI_N4_C1
 - **Asignatura:** Programación Backend.
 - **Proyecto:** Diario Personal.
-- **Evaluación:** Evaluación N°3.

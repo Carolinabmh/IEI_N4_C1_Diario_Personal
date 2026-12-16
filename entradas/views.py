@@ -10,6 +10,7 @@ from django.views.generic import (
 
 from django.contrib.auth.mixins import (
     LoginRequiredMixin,
+    PermissionRequiredMixin,
     UserPassesTestMixin
 )
 
@@ -37,31 +38,31 @@ from .forms import (
 )
 
 
-# ==========================================
-# VISTAS BASADAS EN FUNCIONES (FBV)
-# ==========================================
 
-# Página pública de bienvenida
+# VISTAS BASADAS EN FUNCIONES (FBV)
+
+
 def inicio(request):
     return render(request, 'inicio.html')
 
 
-# Página personalizada de error 404
 def error_404(request, exception):
     return render(request, '404.html', status=404)
 
 
-# ==========================================
-# API REST - VIEWSETS
-# ==========================================
 
-# API REST de entradas
+# API REST - VIEWSETS
+
+
 class EntradaViewSet(viewsets.ModelViewSet):
     serializer_class = EntradaSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         usuario = self.request.user
+
+        if getattr(self, 'swagger_fake_view', False):
+            return Entrada.objects.none()
 
         if usuario.is_staff:
             return Entrada.objects.all()
@@ -72,7 +73,6 @@ class EntradaViewSet(viewsets.ModelViewSet):
         serializer.save(usuario=self.request.user)
 
 
-# API REST de categorías
 class CategoriaViewSet(viewsets.ModelViewSet):
     queryset = Categoria.objects.all()
     serializer_class = CategoriaSerializer
@@ -84,7 +84,6 @@ class CategoriaViewSet(viewsets.ModelViewSet):
         return [IsAdminUser()]
 
 
-# API REST de estados
 class EstadoViewSet(viewsets.ModelViewSet):
     queryset = Estado.objects.all()
     serializer_class = EstadoSerializer
@@ -96,13 +95,15 @@ class EstadoViewSet(viewsets.ModelViewSet):
         return [IsAdminUser()]
 
 
-# API REST del historial de estados
 class HistorialEstadoViewSet(viewsets.ModelViewSet):
     serializer_class = HistorialEstadoSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         usuario = self.request.user
+
+        if getattr(self, 'swagger_fake_view', False):
+            return HistorialEstado.objects.none()
 
         if usuario.is_staff:
             return HistorialEstado.objects.all()
@@ -137,22 +138,24 @@ class HistorialEstadoViewSet(viewsets.ModelViewSet):
         serializer.save()
 
 
-# ==========================================
 # PERMISOS PARA LAS VISTAS WEB
-# ==========================================
 
-# Permitir acceso solamente al administrador
+
+# Acceso de administrador con permisos
 class AdministradorMixin(
     LoginRequiredMixin,
+    PermissionRequiredMixin,
     UserPassesTestMixin
 ):
     def test_func(self):
         return self.request.user.is_staff
 
 
-# Filtrar las entradas según el usuario
-class EntradaUsuarioMixin(LoginRequiredMixin):
-
+# Filtrar entradas según el usuario
+class EntradaUsuarioMixin(
+    LoginRequiredMixin,
+    PermissionRequiredMixin
+):
     def get_queryset(self):
         usuario = self.request.user
 
@@ -162,9 +165,11 @@ class EntradaUsuarioMixin(LoginRequiredMixin):
         return Entrada.objects.filter(usuario=usuario)
 
 
-# Filtrar el historial según el usuario
-class HistorialUsuarioMixin(LoginRequiredMixin):
-
+# Filtrar historial según el usuario
+class HistorialUsuarioMixin(
+    LoginRequiredMixin,
+    PermissionRequiredMixin
+):
     def get_queryset(self):
         usuario = self.request.user
 
@@ -176,13 +181,13 @@ class HistorialUsuarioMixin(LoginRequiredMixin):
         )
 
 
-# ==========================================
+
 # CRUD MANUAL DE ENTRADAS (CBV)
-# ==========================================
 
 # Listar entradas
 class EntradaListView(EntradaUsuarioMixin, ListView):
     model = Entrada
+    permission_required = 'entradas.view_entrada'
     template_name = 'entradas/entrada/listado_entradas.html'
     context_object_name = 'entradas'
 
@@ -190,13 +195,19 @@ class EntradaListView(EntradaUsuarioMixin, ListView):
 # Detalle de una entrada
 class EntradaDetailView(EntradaUsuarioMixin, DetailView):
     model = Entrada
+    permission_required = 'entradas.view_entrada'
     template_name = 'entradas/entrada/detalle_entrada.html'
     context_object_name = 'entrada'
 
 
 # Crear entrada
-class EntradaCreateView(LoginRequiredMixin, CreateView):
+class EntradaCreateView(
+    LoginRequiredMixin,
+    PermissionRequiredMixin,
+    CreateView
+):
     model = Entrada
+    permission_required = 'entradas.add_entrada'
     form_class = EntradaForm
     template_name = 'entradas/entrada/formulario_entrada.html'
     success_url = reverse_lazy('listado_entradas')
@@ -209,6 +220,7 @@ class EntradaCreateView(LoginRequiredMixin, CreateView):
 # Modificar entrada
 class EntradaUpdateView(EntradaUsuarioMixin, UpdateView):
     model = Entrada
+    permission_required = 'entradas.change_entrada'
     form_class = EntradaForm
     template_name = 'entradas/entrada/formulario_entrada.html'
     success_url = reverse_lazy('listado_entradas')
@@ -217,24 +229,35 @@ class EntradaUpdateView(EntradaUsuarioMixin, UpdateView):
 # Eliminar entrada
 class EntradaDeleteView(EntradaUsuarioMixin, DeleteView):
     model = Entrada
+    permission_required = 'entradas.delete_entrada'
     template_name = 'entradas/entrada/eliminar_entrada.html'
     success_url = reverse_lazy('listado_entradas')
 
 
-# ==========================================
+
 # CRUD MANUAL DE CATEGORÍAS (CBV)
-# ==========================================
+
 
 # Listar categorías
-class CategoriaListView(LoginRequiredMixin, ListView):
+class CategoriaListView(
+    LoginRequiredMixin,
+    PermissionRequiredMixin,
+    ListView
+):
     model = Categoria
+    permission_required = 'entradas.view_categoria'
     template_name = 'entradas/categoria/listado_categorias.html'
     context_object_name = 'categorias'
 
 
 # Detalle de una categoría
-class CategoriaDetailView(LoginRequiredMixin, DetailView):
+class CategoriaDetailView(
+    LoginRequiredMixin,
+    PermissionRequiredMixin,
+    DetailView
+):
     model = Categoria
+    permission_required = 'entradas.view_categoria'
     template_name = 'entradas/categoria/detalle_categoria.html'
     context_object_name = 'categoria'
 
@@ -242,6 +265,7 @@ class CategoriaDetailView(LoginRequiredMixin, DetailView):
 # Crear categoría
 class CategoriaCreateView(AdministradorMixin, CreateView):
     model = Categoria
+    permission_required = 'entradas.add_categoria'
     form_class = CategoriaForm
     template_name = 'entradas/categoria/formulario_categoria.html'
     success_url = reverse_lazy('listado_categorias')
@@ -250,6 +274,7 @@ class CategoriaCreateView(AdministradorMixin, CreateView):
 # Modificar categoría
 class CategoriaUpdateView(AdministradorMixin, UpdateView):
     model = Categoria
+    permission_required = 'entradas.change_categoria'
     form_class = CategoriaForm
     template_name = 'entradas/categoria/formulario_categoria.html'
     success_url = reverse_lazy('listado_categorias')
@@ -258,24 +283,35 @@ class CategoriaUpdateView(AdministradorMixin, UpdateView):
 # Eliminar categoría
 class CategoriaDeleteView(AdministradorMixin, DeleteView):
     model = Categoria
+    permission_required = 'entradas.delete_categoria'
     template_name = 'entradas/categoria/eliminar_categoria.html'
     success_url = reverse_lazy('listado_categorias')
 
 
-# ==========================================
+
 # CRUD MANUAL DE ESTADOS (CBV)
-# ==========================================
+
 
 # Listar estados
-class EstadoListView(LoginRequiredMixin, ListView):
+class EstadoListView(
+    LoginRequiredMixin,
+    PermissionRequiredMixin,
+    ListView
+):
     model = Estado
+    permission_required = 'entradas.view_estado'
     template_name = 'entradas/estado/listado_estados.html'
     context_object_name = 'estados'
 
 
 # Detalle de un estado
-class EstadoDetailView(LoginRequiredMixin, DetailView):
+class EstadoDetailView(
+    LoginRequiredMixin,
+    PermissionRequiredMixin,
+    DetailView
+):
     model = Estado
+    permission_required = 'entradas.view_estado'
     template_name = 'entradas/estado/detalle_estado.html'
     context_object_name = 'estado'
 
@@ -283,6 +319,7 @@ class EstadoDetailView(LoginRequiredMixin, DetailView):
 # Crear estado
 class EstadoCreateView(AdministradorMixin, CreateView):
     model = Estado
+    permission_required = 'entradas.add_estado'
     form_class = EstadoForm
     template_name = 'entradas/estado/formulario_estado.html'
     success_url = reverse_lazy('listado_estados')
@@ -291,6 +328,7 @@ class EstadoCreateView(AdministradorMixin, CreateView):
 # Modificar estado
 class EstadoUpdateView(AdministradorMixin, UpdateView):
     model = Estado
+    permission_required = 'entradas.change_estado'
     form_class = EstadoForm
     template_name = 'entradas/estado/formulario_estado.html'
     success_url = reverse_lazy('listado_estados')
@@ -299,13 +337,14 @@ class EstadoUpdateView(AdministradorMixin, UpdateView):
 # Eliminar estado
 class EstadoDeleteView(AdministradorMixin, DeleteView):
     model = Estado
+    permission_required = 'entradas.delete_estado'
     template_name = 'entradas/estado/eliminar_estado.html'
     success_url = reverse_lazy('listado_estados')
 
 
-# ==========================================
+
 # CRUD MANUAL DEL HISTORIAL (CBV)
-# ==========================================
+
 
 # Listar historial
 class HistorialEstadoListView(
@@ -313,6 +352,7 @@ class HistorialEstadoListView(
     ListView
 ):
     model = HistorialEstado
+    permission_required = 'entradas.view_historialestado'
     template_name = 'entradas/historial/listado_historial.html'
     context_object_name = 'historiales'
 
@@ -323,6 +363,7 @@ class HistorialEstadoDetailView(
     DetailView
 ):
     model = HistorialEstado
+    permission_required = 'entradas.view_historialestado'
     template_name = 'entradas/historial/detalle_historial.html'
     context_object_name = 'historial'
 
@@ -330,9 +371,11 @@ class HistorialEstadoDetailView(
 # Crear historial
 class HistorialEstadoCreateView(
     LoginRequiredMixin,
+    PermissionRequiredMixin,
     CreateView
 ):
     model = HistorialEstado
+    permission_required = 'entradas.add_historialestado'
     form_class = HistorialEstadoForm
     template_name = 'entradas/historial/formulario_historial.html'
     success_url = reverse_lazy('listado_historial')
@@ -349,6 +392,7 @@ class HistorialEstadoUpdateView(
     UpdateView
 ):
     model = HistorialEstado
+    permission_required = 'entradas.change_historialestado'
     form_class = HistorialEstadoForm
     template_name = 'entradas/historial/formulario_historial.html'
     success_url = reverse_lazy('listado_historial')
@@ -365,5 +409,6 @@ class HistorialEstadoDeleteView(
     DeleteView
 ):
     model = HistorialEstado
+    permission_required = 'entradas.delete_historialestado'
     template_name = 'entradas/historial/eliminar_historial.html'
     success_url = reverse_lazy('listado_historial')
